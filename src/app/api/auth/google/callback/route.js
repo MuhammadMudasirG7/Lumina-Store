@@ -3,9 +3,19 @@ import { google } from "googleapis";
 import { connectDB } from "@/lib/mongodb";
 import User from "@/models/User";
 
+function getBaseUrl(req) {
+  const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (envUrl) return envUrl.replace(/\/+$/, "");
+
+  const forwardedHost = req.headers.get("x-forwarded-host");
+  const forwardedProto = req.headers.get("x-forwarded-proto") || "https";
+  if (forwardedHost) return `${forwardedProto}://${forwardedHost}`;
+
+  return new URL(req.url).origin;
+}
+
 export async function GET(req) {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000";
+  const baseUrl = getBaseUrl(req);
 
   try {
     await connectDB();
@@ -71,16 +81,16 @@ export async function GET(req) {
         id: String(user._id),
         name: user.name,
         email: user.email,
-        points: user.points,
-        cart: user.cart || [],
-        wishlist: user.wishlist || [],
+        points: user.points ?? 0,
+        cart: Array.isArray(user.cart) ? user.cart : [],
+        wishlist: Array.isArray(user.wishlist) ? user.wishlist : [],
       })
     );
 
     return NextResponse.redirect(`${baseUrl}/auth?googleUser=${userPayload}`);
   } catch (error) {
     return NextResponse.redirect(
-      `${baseUrl}/auth?error=${encodeURIComponent(error.message)}`
+      `${baseUrl}/auth?error=${encodeURIComponent(error.message || "OAuth failed")}`
     );
   }
 }

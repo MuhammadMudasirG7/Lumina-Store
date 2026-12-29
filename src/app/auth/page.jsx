@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -80,6 +80,7 @@ function AuthPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { loginUser } = useStore();
+  const hasHandledGoogleRef = useRef(false);
 
   const [mode, setMode] = useState("login");
   const [forgotStep, setForgotStep] = useState("email");
@@ -110,12 +111,16 @@ function AuthPageContent() {
       setErrorMsg(oauthError);
     }
 
-    if (googleUserParam) {
+    if (googleUserParam && !hasHandledGoogleRef.current) {
+      hasHandledGoogleRef.current = true;
       try {
         const parsedUser = JSON.parse(googleUserParam);
         loginUser(parsedUser);
-        router.push("/");
-      } catch {}
+        router.replace("/");
+      } catch {
+        hasHandledGoogleRef.current = false;
+        setErrorMsg("Could not complete Google sign-in.");
+      }
     }
   }, [searchParams, loginUser, router]);
 
@@ -160,7 +165,7 @@ function AuthPageContent() {
       }
 
       loginUser(data.user);
-      router.push("/");
+      router.replace("/");
     } catch (err) {
       setErrorMsg(err.message || "Network error");
     } finally {
@@ -282,7 +287,7 @@ function AuthPageContent() {
 
       loginUser(data.user);
       setAppleModalOpen(false);
-      router.push("/");
+      router.replace("/");
     } catch (err) {
       setErrorMsg(err.message);
     } finally {
